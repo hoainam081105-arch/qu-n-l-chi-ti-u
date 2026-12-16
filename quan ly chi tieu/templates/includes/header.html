@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title | default('MoneyFlow - Quản lý tài chính cá nhân thông minh') }}</title>
+  
+  <!-- TailwindCSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome 6.5.1 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Material Icons Round -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Round">
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="bg-[#07131c] text-[#edf2f7] min-h-screen">
+
+  {% if user_logged_in %}
+  <!-- Mobile Backdrop -->
+  <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 z-30 hidden backdrop-blur-sm sm:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar">
+    <!-- Brand / Logo -->
+    <div class="h-20 flex items-center px-6 border-b border-[#20323e] gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2962ff] to-[#0ecb81] flex items-center justify-center shadow-lg shadow-[#2962ff]/30 text-white font-black text-xl flex-shrink-0">
+        <i class="fa-solid fa-arrow-trend-up"></i>
+      </div>
+      <div class="sidebar-logo-text flex flex-col">
+        <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">MoneyFlow</span>
+        <span class="text-[10px] font-semibold tracking-wider text-emerald-400 uppercase">Fintech Pro</span>
+      </div>
+    </div>
+
+    <!-- Navigation Menu Items -->
+    <div class="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
+      <div class="px-3 pb-2 text-[11px] font-bold text-gray-500 uppercase tracking-wider sidebar-text">Quản lý dòng tiền</div>
+
+      <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' and not request.args.get('tab') %}active{% endif %}">
+        <i class="fa-solid fa-chart-pie text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Tổng quan</span>
+      </a>
+
+      <a href="{{ url_for('index') }}#transactions" onclick="if(window.navigateToTab) navigateToTab('transactions')" class="nav-link">
+        <i class="fa-solid fa-receipt text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Giao dịch</span>
+      </a>
+
+      <a href="{{ url_for('wallets') }}" class="nav-link {% if request.endpoint == 'wallets' %}active{% endif %}">
+        <i class="fa-solid fa-wallet text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Ví tiền & Chốt sổ</span>
+      </a>
+
+      <a href="{{ url_for('budgets') }}" class="nav-link {% if request.endpoint == 'budgets' %}active{% endif %}">
+        <i class="fa-solid fa-calculator text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Ngân sách chi tiêu</span>
+      </a>
+
+      <a href="{{ url_for('goals') }}" class="nav-link {% if request.endpoint == 'goals' %}active{% endif %}">
+        <i class="fa-solid fa-bullseye text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Quỹ & Mục tiêu</span>
+      </a>
+
+      <a href="{{ url_for('categories') }}" class="nav-link {% if request.endpoint == 'categories' %}active{% endif %}">
+        <i class="fa-solid fa-tags text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Danh mục thu chi</span>
+      </a>
+
+      <a href="{{ url_for('index') }}#statistics" onclick="if(window.navigateToTab) navigateToTab('statistics')" class="nav-link">
+        <i class="fa-solid fa-chart-column text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Thống kê phân tích</span>
+      </a>
+
+      <a href="{{ url_for('backup_page') }}" class="nav-link {% if request.endpoint == 'backup_page' %}active{% endif %}">
+        <i class="fa-solid fa-cloud-arrow-down text-lg w-5 text-center"></i>
+        <span class="sidebar-text">Sao lưu & Dữ liệu</span>
+      </a>
+    </div>
+
+    <!-- Sidebar Footer / Quick Reset -->
+    <div class="p-4 border-t border-[#20323e]">
+      <div class="p-3 bg-[#12232f] rounded-xl border border-[#20323e] flex items-center justify-between sidebar-text">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs text-gray-400 font-medium">Bảo mật SQLite</span>
+        </div>
+        <button onclick="openModal('resetConfirmModal')" title="Khôi phục trạng thái mặc định" class="text-gray-400 hover:text-amber-400 text-xs transition">
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Layout -->
+  <div class="main-content flex flex-col">
+    <!-- Top Header -->
+    <header class="h-20 bg-[#0d1b25] border-b border-[#20323e] sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <!-- Mobile Menu Hamburger -->
+        <button id="mobileMenuToggle" class="sm:hidden text-gray-300 hover:text-white p-2 text-xl focus:outline-none">
+          <i class="fa-solid fa-bars-staggered"></i>
+        </button>
+
+        <!-- Greeting -->
+        <div class="flex flex-col">
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            {{ greeting }}
+          </h2>
+          <div class="flex items-center gap-2 text-xs text-gray-400">
+            <span>Chào mừng bạn đến với bảng điều khiển tài chính</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Header Right Utilities -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <!-- Month Badge -->
+        <div class="hidden md:flex items-center gap-2 bg-[#12232f] px-3.5 py-1.5 rounded-xl border border-[#20323e] text-xs font-semibold text-gray-300">
+          <i class="fa-regular fa-calendar text-[#2962ff]"></i>
+          <span>{{ current_month_str }}</span>
+        </div>
+
+        <!-- Quick Add Transaction Button -->
+        <button onclick="openModal('addTransactionModal')" class="btn btn-primary text-xs sm:text-sm py-2 px-3 sm:px-4 shadow-lg shadow-[#2962ff]/20">
+          <i class="fa-solid fa-plus text-sm"></i>
+          <span class="hidden sm:inline">Giao dịch mới</span>
+        </button>
+
+        <!-- Notification Bell -->
+        <div class="relative">
+          <button class="w-10 h-10 rounded-xl bg-[#12232f] border border-[#20323e] flex items-center justify-center text-gray-400 hover:text-white transition">
+            <i class="fa-regular fa-bell"></i>
+          </button>
+          <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#0ecb81] ring-2 ring-[#0d1b25]"></span>
+        </div>
+
+        <!-- User Profile Avatar -->
+        <div class="flex items-center gap-3 pl-2 border-l border-[#20323e]">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2962ff] to-[#ec4899] flex items-center justify-center font-bold text-white shadow-md uppercase">
+            {{ current_user_fullname[0] if current_user_fullname else 'U' }}
+          </div>
+          <div class="hidden lg:flex flex-col">
+            <span class="text-sm font-semibold text-white leading-tight">{{ current_user_fullname }}</span>
+            <a href="{{ url_for('actions_router', action='logout') }}" class="text-[11px] text-rose-400 hover:text-rose-300 transition font-medium">
+              <i class="fa-solid fa-right-from-bracket mr-1"></i>Đăng xuất
+            </a>
+          </div>
+          <a href="{{ url_for('actions_router', action='logout') }}" class="lg:hidden text-gray-400 hover:text-rose-400 p-2 text-base transition" title="Đăng xuất">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content Container -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+  {% endif %}

@@ -1,0 +1,215 @@
+{% include 'includes/header.html' %}
+
+<div class="space-y-6">
+
+  <!-- Header Section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#20323e]">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5">
+        <i class="fa-solid fa-calculator text-[#2962ff]"></i> Quản lý Ngân sách theo danh mục
+      </h1>
+      <p class="text-xs sm:text-sm text-gray-400 mt-1">
+        Kiểm soát chi phí định kỳ tháng {{ current_month_str }} theo từng khoản mục chi tiêu
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <button onclick="openModal('setBudgetModal')" class="btn btn-primary text-xs sm:text-sm py-2 px-3.5">
+        <i class="fa-solid fa-sliders text-xs"></i> Thiết lập ngân sách
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="card p-5">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng ngân sách tháng</span>
+      <div class="text-2xl font-black text-white mt-2 font-mono">{{ total_limit | currency }}</div>
+      <p class="text-xs text-gray-500 mt-1">Hạn mức chi tiêu tối đa thiết lập</p>
+    </div>
+    <div class="card p-5">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Đã chi thực tế</span>
+      <div class="text-2xl font-black text-[#f6465d] mt-2 font-mono">{{ total_spent | currency }}</div>
+      <p class="text-xs text-gray-500 mt-1">
+        {% if total_limit > 0 %}
+          Đã dùng {{ (total_spent / total_limit * 100) | round(1) }}% hạn mức
+        {% else %}
+          Chưa thiết lập hạn mức tổng
+        {% endif %}
+      </p>
+    </div>
+    <div class="card p-5">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Ngân sách còn lại</span>
+      {% set diff = total_limit - total_spent %}
+      <div class="text-2xl font-black {% if diff >= 0 %}text-[#0ecb81]{% else %}text-[#f6465d]{% endif %} mt-2 font-mono">
+        {{ diff | currency }}
+      </div>
+      <p class="text-xs text-gray-500 mt-1">
+        {% if diff >= 0 %}
+          Còn khả dụng để chi tiêu
+        {% else %}
+          Đã vượt tổng hạn mức
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <!-- Danh sách Ngân sách theo danh mục -->
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-gray-300 uppercase tracking-wider">Tiến độ chi tiêu từng danh mục</h2>
+      <div class="flex items-center gap-3 text-xs text-gray-400">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0ecb81]"></span> An toàn (&lt;80%)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span> Cảnh báo (80-99%)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f6465d]"></span> Vượt mức (&ge;100%)</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {% for b in budgets %}
+        <div class="card card-hover p-5 space-y-4">
+          <!-- Top Row -->
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-[#12232f] border border-[#20323e] flex items-center justify-center text-lg text-[#2962ff]">
+                <i class="fa-solid {{ b.icon }}"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">{{ b.category_name }}</h3>
+                <span class="text-[11px] text-gray-400">
+                  Hạn mức: <strong>{{ b.limit | currency }}</strong>
+                </span>
+              </div>
+            </div>
+
+            <!-- Status Badge -->
+            {% if b.limit > 0 %}
+              {% if b.status == 'danger' %}
+                <span class="badge badge-expense text-[11px]">
+                  <i class="fa-solid fa-triangle-exclamation"></i> Vượt {{ b.overspent | currency }}
+                </span>
+              {% elif b.status == 'warning' %}
+                <span class="badge badge-warning text-[11px]">
+                  <i class="fa-solid fa-clock"></i> Còn {{ b.remaining | currency }}
+                </span>
+              {% else %}
+                <span class="badge badge-income text-[11px]">
+                  <i class="fa-solid fa-circle-check"></i> Còn {{ b.remaining | currency }}
+                </span>
+              {% endif %}
+            {% else %}
+              <span class="text-[11px] text-gray-500 italic bg-[#12232f] px-2 py-0.5 rounded-md border border-[#20323e]">
+                Chưa đặt hạn mức
+              </span>
+            {% endif %}
+          </div>
+
+          <!-- Progress Bar & Amounts -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-gray-400">
+                Đã chi: <strong class="text-white font-mono">{{ b.spent | currency }}</strong>
+              </span>
+              <span class="font-extrabold font-mono {% if b.status == 'danger' %}text-[#f6465d]{% elif b.status == 'warning' %}text-[#f59e0b]{% else %}text-[#0ecb81]{% endif %}">
+                {{ b.percent }}%
+              </span>
+            </div>
+
+            <!-- Smart Colored Progress Bar -->
+            <div class="w-full bg-[#12232f] rounded-full h-2.5 overflow-hidden p-0.5 border border-[#20323e]">
+              <div class="h-1.5 rounded-full transition-all duration-500 {% if b.status == 'danger' %}bg-[#f6465d]{% elif b.status == 'warning' %}bg-[#f59e0b]{% else %}bg-[#0ecb81]{% endif %}"
+                   style="width: {{ [b.percent, 100] | min }}%"></div>
+            </div>
+          </div>
+
+          <!-- Bottom Action -->
+          <div class="pt-3 border-t border-[#20323e]/60 flex items-center justify-between text-xs">
+            <span class="text-[11px] text-gray-400">{{ b.status_text }}</span>
+            <button onclick="openEditBudgetModal({{ b.category_id }}, '{{ b.category_name }}', {{ b.limit }})"
+                    class="text-[#2962ff] hover:underline font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-pen-to-square text-[11px]"></i> Cài đặt hạn mức
+            </button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal Thiết lập Ngân sách -->
+<div id="setBudgetModal" class="modal-backdrop">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between pb-4 mb-4 border-b border-[#20323e]">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-[#2962ff] flex items-center justify-center font-bold text-lg">
+          <i class="fa-solid fa-sliders"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Thiết lập hạn mức ngân sách</h3>
+          <p class="text-xs text-gray-400">Kiểm soát chi phí theo tháng cho danh mục</p>
+        </div>
+      </div>
+      <button onclick="closeModal('setBudgetModal')" class="text-gray-400 hover:text-white transition text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form action="{{ url_for('actions_router') }}" method="POST" class="space-y-4">
+      <input type="hidden" name="action" value="save_budget">
+
+      <div>
+        <label class="block text-xs font-semibold text-gray-300 mb-1.5">Danh mục chi tiêu <span class="text-rose-400">*</span></label>
+        <select name="category_id" id="budgetCategorySelect" class="input select text-sm" required>
+          {% for b in budgets %}
+            <option value="{{ b.category_id }}">{{ b.category_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-gray-300">Hạn mức chi tối đa (VND) <span class="text-rose-400">*</span></label>
+          <span class="text-[11px] text-gray-400">Ví dụ: <code>5tr</code>, <code>2.5tr</code>, <code>500k</code></span>
+        </div>
+        <input type="text" name="amount_limit" id="budgetLimitInput" required placeholder="Ví dụ: 5000000 hoặc 5tr" class="input text-sm font-mono font-bold text-emerald-400 calc-input">
+
+        <!-- Quick Chips -->
+        <div class="flex flex-wrap items-center gap-1.5 mt-2">
+          <span class="text-[11px] text-gray-500 mr-1">Gợi ý:</span>
+          <button type="button" class="amount-chip" data-target="#budgetLimitInput" data-val="1tr">1tr</button>
+          <button type="button" class="amount-chip" data-target="#budgetLimitInput" data-val="2tr">2tr</button>
+          <button type="button" class="amount-chip" data-target="#budgetLimitInput" data-val="5tr">5tr</button>
+          <button type="button" class="amount-chip" data-target="#budgetLimitInput" data-val="10tr">10tr</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-gray-300 mb-1.5">Áp dụng cho tháng</label>
+        <input type="month" name="month_year" value="{{ cur_month_year }}" class="input text-sm">
+      </div>
+
+      <div class="pt-4 border-t border-[#20323e] flex items-center justify-end gap-3">
+        <button type="button" onclick="closeModal('setBudgetModal')" class="btn btn-secondary text-sm">Hủy</button>
+        <button type="submit" class="btn btn-primary text-sm px-6">
+          <i class="fa-solid fa-floppy-disk"></i> Lưu hạn mức
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openEditBudgetModal(catId, catName, currentLimit) {
+  const sel = document.getElementById('budgetCategorySelect');
+  if (sel) sel.value = catId;
+  const input = document.getElementById('budgetLimitInput');
+  if (input) {
+    input.value = currentLimit > 0 ? currentLimit : '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  openModal('setBudgetModal');
+}
+</script>
+
+{% include 'includes/footer.html' %}

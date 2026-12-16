@@ -1,0 +1,378 @@
+{% include 'includes/header.html' %}
+
+<div class="space-y-6">
+
+  <!-- Header Section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#20323e]">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5">
+        <i class="fa-solid fa-wallet text-[#2962ff]"></i> Quản lý Ví tiền & Tự đối soát
+      </h1>
+      <p class="text-xs sm:text-sm text-gray-400 mt-1">
+        Theo dõi số dư từng nguồn tiền, nạp tiền nhanh và chốt sổ thực tế
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <!-- Nút Nạp tiền vào ví -->
+      <button onclick="openModal('depositWalletModal')" class="btn btn-success text-xs sm:text-sm py-2 px-3.5 shadow-md shadow-[#0ecb81]/20">
+        <i class="fa-solid fa-circle-plus text-xs"></i> Nạp tiền vào ví
+      </button>
+      <!-- Nút Chuyển tiền giữa các ví -->
+      <button onclick="openTransferWalletModal()" class="btn bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-300 text-xs sm:text-sm py-2 px-3.5">
+        <i class="fa-solid fa-arrow-right-arrow-left text-xs"></i> Chuyển tiền
+      </button>
+      <!-- Nút Thêm ví mới -->
+      <button onclick="openModal('addWalletModal')" class="btn btn-secondary text-xs sm:text-sm py-2 px-3.5">
+        <i class="fa-solid fa-plus text-xs"></i> Thêm ví mới
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="card p-5">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng tài sản các ví</span>
+      <div class="text-2xl font-black text-white mt-2 font-mono">{{ total_balance | currency }}</div>
+      <p class="text-xs text-gray-500 mt-1">Tổng cộng từ {{ wallets | length }} nguồn tiền đang lưu trữ</p>
+    </div>
+    <div class="card p-5">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Số lượng ví kích hoạt</span>
+      <div class="text-2xl font-black text-[#2962ff] mt-2 font-mono">{{ wallets | length }} ví</div>
+      <p class="text-xs text-gray-500 mt-1">Techcombank, MBBank, Spefood, Ví, Quỹ...</p>
+    </div>
+    <div class="card p-5">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Trạng thái đối soát</span>
+      <div class="text-2xl font-black text-[#0ecb81] mt-2 flex items-center gap-2">
+        <i class="fa-solid fa-circle-check text-xl"></i> Đồng bộ
+      </div>
+      <p class="text-xs text-gray-500 mt-1">Đã sẵn sàng kiểm kê số dư hôm nay</p>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       KHỐI KIỂM KÊ & CHỐT SỔ (GIAO DIỆN CHUẨN MASTER SCREENSHOT)
+       ========================================================================= -->
+  <div class="card p-6 border border-amber-500/50 shadow-2xl relative overflow-hidden" style="background-color: #0c1923;">
+    <div class="flex items-center gap-2.5 mb-1.5">
+      <span class="text-xl">⚖️</span>
+      <h2 class="text-lg sm:text-xl font-black text-[#f59e0b] tracking-tight">Kiểm Kê & Chốt Sổ</h2>
+    </div>
+    <p class="text-xs sm:text-sm text-gray-400 mb-4 leading-relaxed">
+      Nhập số tiền hiện có. Hệ thống sẽ tự đối soát. Những con số này sẽ được <strong class="text-gray-200 font-semibold">chụp ảnh lại</strong> và lưu vĩnh viễn vào lịch sử ngày hôm nay.
+    </p>
+
+    <!-- Alert Box: Trạng thái sổ sách -->
+    <div id="auditStatusBanner" class="py-2.5 px-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 text-emerald-400 text-xs font-semibold flex items-center gap-2.5 mb-5 transition-all duration-300">
+      <i class="fa-solid fa-circle-check text-sm text-emerald-400" id="auditStatusIcon"></i>
+      <span id="auditStatusText">Sổ sách đã cân bằng. Không có lệnh chờ.</span>
+    </div>
+
+    <!-- Form Chốt sổ & Lưu ảnh thực tế -->
+    <form action="{{ url_for('actions_router') }}" method="POST" id="auditForm" class="space-y-6">
+      <input type="hidden" name="action" value="audit_wallets">
+
+      <!-- Row of Wallet Inputs (Responsive Grid matching the 5 columns in screenshot) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        {% for w in wallets %}
+          <div class="space-y-1.5">
+            <!-- Label with uppercase name and matching icon/color -->
+            <label for="actual_balance_{{ w.id }}" class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style="color: {{ w.color }}">
+              <i class="fa-solid {{ w.icon }} text-[11px]"></i>
+              <span>{{ w.wallet_name }}</span>
+            </label>
+            <!-- Input Field -->
+            <div class="relative">
+              <input type="text"
+                     name="actual_balance_{{ w.id }}"
+                     id="actual_balance_{{ w.id }}"
+                     value="{{ w.balance | int }}"
+                     data-initial="{{ w.balance | int }}"
+                     data-wallet-name="{{ w.wallet_name }}"
+                     class="input audit-wallet-input font-bold font-mono text-base text-white py-2.5 px-3.5 tracking-wide bg-[#091722] border-[#20323e] focus:border-[#f59e0b] rounded-xl w-full"
+                     autocomplete="off">
+            </div>
+            <!-- Diff badge underneath -->
+            <div id="diff_badge_{{ w.id }}" class="text-[11px] font-mono font-semibold hidden pt-0.5"></div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Action Button: Chốt sổ & Lưu ảnh thực tế -->
+      <div class="pt-2 flex items-center justify-between flex-wrap gap-4">
+        <button type="submit" class="btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-amber-500/25 text-sm flex items-center gap-2.5 transition active:scale-95">
+          <i class="fa-solid fa-camera text-base"></i>
+          <span>Chốt sổ & Lưu ảnh thực tế</span>
+        </button>
+
+        <span class="text-xs text-gray-500 italic">
+          Hỗ trợ nhập tính nhẩm trực tiếp: <code>500k</code>, <code>1.5tr</code>, <code>50k+20k</code>
+        </span>
+      </div>
+    </form>
+  </div>
+
+  <!-- Danh sách Ví tiền Grid & Nạp tiền nhanh từng ví -->
+  <div>
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-gray-300 uppercase tracking-wider">Danh sách các ví tiền hiện có</h2>
+      <span class="text-xs text-gray-400">Bấm "Nạp tiền" để ghi nhận thu nhập vào ví</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {% for w in wallets %}
+        <div class="card card-hover p-5 relative overflow-hidden flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl text-white shadow-lg"
+                   style="background: linear-gradient(135deg, {{ w.color }} 0%, #12232f 100%); border: 1px solid {{ w.color }}40;">
+                <i class="fa-solid {{ w.icon }}"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white uppercase">{{ w.wallet_name }}</h3>
+                <span class="text-[11px] text-gray-400">ID Ví #{{ w.id }}</span>
+              </div>
+            </div>
+            <span class="w-3 h-3 rounded-full" style="background-color: {{ w.color }}"></span>
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-[#20323e]/60 flex items-end justify-between">
+            <div>
+              <span class="text-[11px] text-gray-400 block">Số dư khả dụng</span>
+              <span class="text-xl font-extrabold text-white font-mono">{{ w.balance | currency }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openQuickDepositModal({{ w.id }}, '{{ w.wallet_name }}')"
+                      class="btn btn-success text-xs py-1.5 px-2.5">
+                <i class="fa-solid fa-plus text-[10px]"></i> Nạp tiền
+              </button>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- LỊCH SỬ CHỤP ẢNH THỰC TẾ & CHỐT SỔ ([SYSTEM_AUDIT]) -->
+  {% if recent_snapshots %}
+    <div class="card p-5 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-[#20323e]">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-[#f59e0b] flex items-center justify-center text-sm">
+            <i class="fa-solid fa-camera"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Lịch sử ảnh chụp thực tế đã lưu</h3>
+            <p class="text-[11px] text-gray-400">Những bức ảnh số dư được chốt sổ lưu vĩnh viễn theo ngày</p>
+          </div>
+        </div>
+        <span class="badge badge-warning text-[11px] font-mono">{{ recent_snapshots | length }} lần chụp</span>
+      </div>
+
+      <div class="space-y-3">
+        {% for s in recent_snapshots %}
+          <div class="p-3.5 rounded-xl bg-[#12232f] border border-[#20323e] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-white font-mono">📅 Ngày {{ s.trans_date }}</span>
+                {% if s.created_at %}
+                  <span class="text-[11px] text-gray-500 font-mono">({{ s.created_at }})</span>
+                {% endif %}
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                {% for it in s.wallet_list %}
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#091722] border border-[#20323e] text-[11px] font-mono">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background-color: {{ it.color }}"></span>
+                    <span class="text-gray-300">{{ it.wallet_name }}:</span>
+                    <strong class="text-white">{{ it.amount | currency }}</strong>
+                  </span>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="text-right flex-shrink-0">
+              <span class="text-[11px] text-gray-400 block">Tổng tài sản chụp</span>
+              <span class="text-base font-extrabold text-[#0ecb81] font-mono">{{ s.total | currency }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Lịch sử các giao dịch đối soát chênh lệch gần đây -->
+  {% if recent_audits %}
+    <div class="card p-5">
+      <div class="pb-3 mb-3 border-b border-[#20323e] flex items-center justify-between">
+        <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
+          <i class="fa-solid fa-clock-rotate-left text-gray-400"></i> Lịch sử điều chỉnh chênh lệch số dư
+        </h3>
+        <span class="text-[11px] text-gray-500">Tự động bù trừ khi kiểm kê</span>
+      </div>
+      <div class="divide-y divide-[#20323e]/50 text-xs">
+        {% for a in recent_audits %}
+          <div class="py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-gray-400">{{ a.trans_date }}</span>
+              <span class="text-gray-300">{{ a.note }}</span>
+            </div>
+            <span class="font-mono font-bold {% if a.type | is_income %}text-[#0ecb81]{% else %}text-[#f6465d]{% endif %}">
+              {% if a.type | is_income %}+{% else %}-{% endif %}{{ a.amount | currency }}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+</div>
+
+<!-- =========================================================================
+     MODAL: THÊM VÍ TIỀN MỚI
+     ========================================================================= -->
+<div id="addWalletModal" class="modal-backdrop">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between pb-4 mb-4 border-b border-[#20323e]">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-[#2962ff] flex items-center justify-center font-bold text-lg">
+          <i class="fa-solid fa-wallet"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Thêm ví tiền mới</h3>
+          <p class="text-xs text-gray-400">Tạo nguồn lưu trữ tiền mặt, thẻ ngân hàng hoặc ví điện tử</p>
+        </div>
+      </div>
+      <button onclick="closeModal('addWalletModal')" class="text-gray-400 hover:text-white transition text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form action="{{ url_for('actions_router') }}" method="POST" class="space-y-4">
+      <input type="hidden" name="action" value="add_wallet">
+
+      <div>
+        <label class="block text-xs font-semibold text-gray-300 mb-1.5">Tên ví tiền <span class="text-rose-400">*</span></label>
+        <input type="text" name="wallet_name" required placeholder="Ví Tiền mặt, Techcombank, ZaloPay..." class="input text-sm">
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-gray-300 mb-1.5">Số dư ban đầu</label>
+        <input type="text" name="balance" value="0" placeholder="0 hoặc 500k, 1.5tr..." class="input text-sm font-semibold font-mono text-emerald-400 calc-input">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Biểu tượng</label>
+          <select name="icon" class="input select text-sm">
+            <option value="fa-building-columns">Ngân hàng (fa-building-columns)</option>
+            <option value="fa-wallet">Ví tiền (fa-wallet)</option>
+            <option value="fa-money-bill-wave">Tiền mặt (fa-money-bill)</option>
+            <option value="fa-credit-card">Thẻ tín dụng (fa-card)</option>
+            <option value="fa-piggy-bank">Heo đất (fa-piggy-bank)</option>
+            <option value="fa-coins">Đồng xu (fa-coins)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Màu đại diện</label>
+          <select name="color" class="input select text-sm">
+            <option value="#ff2929">Đỏ Techcombank (#ff2929)</option>
+            <option value="#2962ff">Xanh dương MBBank (#2962ff)</option>
+            <option value="#ff5e29">Cam Spefood (#ff5e29)</option>
+            <option value="#2c29ff">Xanh Ví (#2c29ff)</option>
+            <option value="#ff29a6">Hồng Quỹ (#ff29a6)</option>
+            <option value="#0ecb81">Xanh lá (#0ecb81)</option>
+            <option value="#f59e0b">Vàng kim (#f59e0b)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-[#20323e] flex items-center justify-end gap-3">
+        <button type="button" onclick="closeModal('addWalletModal')" class="btn btn-secondary text-sm">Hủy</button>
+        <button type="submit" class="btn btn-primary text-sm px-6">
+          <i class="fa-solid fa-plus"></i> Tạo ví ngay
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- =========================================================================
+     CLIENT JAVASCRIPT CHO KIỂM KÊ & CHỐT SỔ TỨC THÌ
+     ========================================================================= -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const inputs = document.querySelectorAll('.audit-wallet-input');
+  const banner = document.getElementById('auditStatusBanner');
+  const bannerText = document.getElementById('auditStatusText');
+  const bannerIcon = document.getElementById('auditStatusIcon');
+
+  function checkAuditDifferences() {
+    let hasDiff = false;
+    let totalDiff = 0;
+    let diffDetails = [];
+
+    inputs.forEach(input => {
+      const initial = parseFloat(input.getAttribute('data-initial')) || 0;
+      const wName = input.getAttribute('data-wallet-name');
+      const valStr = input.value.trim();
+      
+      // Calculate smart math value
+      let current = initial;
+      if (typeof parseSmartMath === 'function') {
+        const parsed = parseSmartMath(valStr);
+        current = parsed !== null ? parsed : (parseFloat(valStr) || 0);
+      } else {
+        current = parseFloat(valStr) || 0;
+      }
+
+      const diff = current - initial;
+      const diffBadge = document.getElementById(`diff_badge_${input.id.replace('actual_balance_', '')}`);
+
+      if (Math.abs(diff) > 0.01) {
+        hasDiff = true;
+        totalDiff += diff;
+        if (diffBadge) {
+          diffBadge.classList.remove('hidden');
+          if (diff > 0) {
+            diffBadge.className = 'text-[11px] font-mono font-semibold text-emerald-400 block';
+            diffBadge.textContent = `+${Math.round(diff).toLocaleString('vi-VN')} ₫ (Tiền dư)`;
+          } else {
+            diffBadge.className = 'text-[11px] font-mono font-semibold text-rose-400 block';
+            diffBadge.textContent = `${Math.round(diff).toLocaleString('vi-VN')} ₫ (Thiếu)`;
+          }
+        }
+      } else {
+        if (diffBadge) diffBadge.classList.add('hidden');
+      }
+    });
+
+    if (hasDiff) {
+      banner.className = 'py-2.5 px-4 rounded-xl border border-amber-500/50 bg-amber-950/25 text-amber-300 text-xs font-semibold flex items-center gap-2.5 mb-5 transition-all duration-300';
+      bannerIcon.className = 'fa-solid fa-triangle-exclamation text-sm text-amber-400';
+      const formattedDiff = Math.abs(Math.round(totalDiff)).toLocaleString('vi-VN');
+      if (totalDiff > 0) {
+        bannerText.innerHTML = `Phát hiện số dư thực tế dư <strong>+${formattedDiff} ₫</strong>. Bấm "Chốt sổ & Lưu ảnh thực tế" để tự động ghi nhận tiền dư và cân bằng.`;
+      } else {
+        bannerText.innerHTML = `Phát hiện số dư thực tế hụt <strong>-${formattedDiff} ₫</strong>. Bấm "Chốt sổ & Lưu ảnh thực tế" để tự động ghi nhận chi tiêu quên ghi.`;
+      }
+    } else {
+      banner.className = 'py-2.5 px-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 text-emerald-400 text-xs font-semibold flex items-center gap-2.5 mb-5 transition-all duration-300';
+      bannerIcon.className = 'fa-solid fa-circle-check text-sm text-emerald-400';
+      bannerText.textContent = 'Sổ sách đã cân bằng. Không có lệnh chờ.';
+    }
+  }
+
+  inputs.forEach(input => {
+    input.addEventListener('input', checkAuditDifferences);
+  });
+
+  // Global helper for opening deposit modal
+  window.openQuickDepositModal = function(walletId, walletName) {
+    const sel = document.getElementById('depositWalletSelect');
+    if (sel) sel.value = walletId;
+    openModal('depositWalletModal');
+  };
+});
+</script>
+
+{% include 'includes/footer.html' %}

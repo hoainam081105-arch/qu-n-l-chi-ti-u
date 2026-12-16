@@ -1,0 +1,1251 @@
+{% include 'includes/header.html' %}
+
+<!-- =========================================================================
+     SPA NAVIGATION TAB BAR
+     ========================================================================= -->
+<div class="flex items-center justify-between pb-2 border-b border-[#20323e] flex-wrap gap-4">
+  <div class="flex items-center gap-1.5 p-1 bg-[#0d1b25] rounded-2xl border border-[#20323e]">
+    <button class="tab-btn active" data-tab="dashboard">
+      <i class="fa-solid fa-chart-pie"></i>
+      <span>Tổng quan</span>
+    </button>
+    <button class="tab-btn" data-tab="transactions">
+      <i class="fa-solid fa-receipt"></i>
+      <span>Giao dịch</span>
+      <span class="ml-1 px-1.5 py-0.2 bg-[#12232f] text-[11px] rounded-md text-gray-400 font-mono">{{ transactions | length }}</span>
+    </button>
+    <button class="tab-btn" data-tab="statistics">
+      <i class="fa-solid fa-chart-column"></i>
+      <span>Thống kê</span>
+    </button>
+  </div>
+
+  <div class="flex items-center gap-2 flex-wrap">
+    <button onclick="openDepositModal()" class="btn btn-success text-xs py-2 px-3 shadow-md shadow-[#0ecb81]/20">
+      <i class="fa-solid fa-circle-plus text-xs"></i> Nạp tiền
+    </button>
+    <button onclick="openTransferWalletModal()" class="btn bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-300 text-xs py-2 px-3">
+      <i class="fa-solid fa-arrow-right-arrow-left text-xs"></i> Chuyển tiền
+    </button>
+    <a href="{{ url_for('wallets') }}" class="btn bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[#f59e0b] text-xs py-2 px-3 transition">
+      <i class="fa-solid fa-scale-balanced text-xs"></i> ⚖️ Chốt sổ
+    </a>
+    <button onclick="openModal('addTransactionModal')" class="btn btn-primary text-xs py-2 px-3.5 shadow-md shadow-[#2962ff]/20">
+      <i class="fa-solid fa-plus text-xs"></i> Thêm giao dịch
+    </button>
+  </div>
+</div>
+
+<!-- =========================================================================
+     PHÂN KHU 1: TỔNG QUAN (DASHBOARD)
+     ========================================================================= -->
+<section id="section-dashboard" class="spa-section space-y-6">
+
+  <!-- 4 THẺ THỐNG KÊ ĐẦU TRANG -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+    
+    <!-- Card 1: Tổng số dư -->
+    <div class="card card-hover p-5 relative overflow-hidden">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng số dư</span>
+        <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-[#2962ff] flex items-center justify-center text-sm">
+          <i class="fa-solid fa-wallet"></i>
+        </div>
+      </div>
+      <div class="mt-3">
+        <div class="text-2xl font-black text-white tracking-tight">{{ total_balance | currency }}</div>
+        <div class="mt-2.5 flex items-center gap-2">
+          {% if total_balance >= 0 %}
+            <span class="badge badge-income text-[11px]">
+              <i class="fa-solid fa-check"></i> Dòng tiền đang dương
+            </span>
+          {% else %}
+            <span class="badge badge-expense text-[11px]">
+              <i class="fa-solid fa-triangle-exclamation"></i> Dòng tiền đang âm
+            </span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Thu nhập tháng -->
+    <div class="card card-hover p-5 relative overflow-hidden">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Thu nhập tháng</span>
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-[#0ecb81] flex items-center justify-center text-sm">
+          <i class="fa-solid fa-arrow-trend-up"></i>
+        </div>
+      </div>
+      <div class="mt-3">
+        <div class="text-2xl font-black text-[#0ecb81] tracking-tight">+{{ month_income | currency }}</div>
+        <div class="mt-2 space-y-1">
+          <div class="flex justify-between text-[11px] text-gray-400">
+            <span>Tiến độ thu nhập</span>
+            <span class="font-bold text-gray-300">{{ income_progress }}%</span>
+          </div>
+          <div class="w-full bg-[#12232f] rounded-full h-1.5 overflow-hidden">
+            <div class="bg-[#0ecb81] h-1.5 rounded-full transition-all duration-500" style="width: {{ income_progress }}%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Chi tiêu tháng -->
+    <div class="card card-hover p-5 relative overflow-hidden">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Chi tiêu tháng</span>
+        <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-[#f6465d] flex items-center justify-center text-sm">
+          <i class="fa-solid fa-arrow-trend-down"></i>
+        </div>
+      </div>
+      <div class="mt-3">
+        <div class="text-2xl font-black text-[#f6465d] tracking-tight">-{{ month_expense | currency }}</div>
+        <div class="mt-2 space-y-1">
+          <div class="flex justify-between text-[11px] text-gray-400">
+            <span>Đã dùng ngân sách</span>
+            <span class="font-bold {% if budget_used_percent >= 100 %}text-rose-400{% elif budget_used_percent >= 80 %}text-amber-400{% else %}text-emerald-400{% endif %}">{{ budget_used_percent }}%</span>
+          </div>
+          <div class="w-full bg-[#12232f] rounded-full h-1.5 overflow-hidden">
+            <div class="h-1.5 rounded-full transition-all duration-500 {% if budget_used_percent >= 100 %}bg-[#f6465d]{% elif budget_used_percent >= 80 %}bg-[#f59e0b]{% else %}bg-[#0ecb81]{% endif %}" style="width: {{ budget_used_percent }}%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: Tiết kiệm ròng -->
+    <div class="card card-hover p-5 relative overflow-hidden">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tích lũy tháng</span>
+        <div class="w-9 h-9 rounded-xl bg-amber-500/10 text-[#f59e0b] flex items-center justify-center text-sm">
+          <i class="fa-solid fa-piggy-bank"></i>
+        </div>
+      </div>
+      <div class="mt-3">
+        <div class="text-2xl font-black {% if net_savings >= 0 %}text-white{% else %}text-[#f6465d]{% endif %} tracking-tight">
+          {{ net_savings | currency }}
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs">
+          <span class="text-gray-400">Tỷ lệ tiết kiệm:</span>
+          <span class="font-extrabold {% if savings_rate >= 30 %}text-[#0ecb81]{% elif savings_rate >= 15 %}text-[#2962ff]{% else %}text-[#f59e0b]{% endif %} bg-[#12232f] px-2 py-0.5 rounded-md border border-[#20323e]">
+            {{ savings_rate }}%
+          </span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =========================================================================
+       DANH MỤC VÍ TIỀN & NGUỒN TIỀN CỦA BẠN (INTERACTIVE WALLETS SHOWCASE)
+       ========================================================================= -->
+  <div class="card p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#20323e]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-[#2962ff] flex items-center justify-center text-sm">
+          <i class="fa-solid fa-wallet"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            Ví tiền & Tài khoản của bạn
+            <span class="badge badge-info text-[11px]">{{ wallets | length }} ví kích hoạt</span>
+          </h3>
+          <p class="text-[11px] text-gray-400">Theo dõi số dư từng nguồn tiền, nạp rút và chuyển ví tức thì</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openDepositModal()" class="btn btn-success text-xs py-1.5 px-3">
+          <i class="fa-solid fa-circle-plus text-[11px]"></i> Nạp ví
+        </button>
+        <button onclick="openTransferWalletModal()" class="btn bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/40 text-xs py-1.5 px-3">
+          <i class="fa-solid fa-arrow-right-arrow-left text-[11px]"></i> Chuyển ví
+        </button>
+        <a href="{{ url_for('wallets') }}" class="btn bg-amber-500/15 hover:bg-amber-500/25 text-[#f59e0b] border border-amber-500/40 text-xs py-1.5 px-3">
+          <i class="fa-solid fa-scale-balanced text-[11px]"></i> Chốt sổ
+        </a>
+      </div>
+    </div>
+
+    <!-- Responsive Grid of Wallets -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {% for w in wallets %}
+        {% set w_pct = ((w.balance / total_balance * 100) | round(1)) if total_balance > 0 else 0 %}
+        <div class="p-4 rounded-2xl bg-[#091722] border border-[#20323e] hover:border-[#2962ff]/50 transition-all duration-200 flex flex-col justify-between group relative overflow-hidden">
+          <!-- Top Color Accent Bar -->
+          <div class="absolute top-0 left-0 right-0 h-1" style="background-color: {{ w.color | default('#2962ff') }}"></div>
+          
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-black uppercase tracking-wider truncate" style="color: {{ w.color | default('#2962ff') }}">
+                <i class="fa-solid {{ w.icon | default('fa-wallet') }} mr-1"></i>
+                {{ w.wallet_name }}
+              </span>
+              <span class="text-[10px] font-semibold text-gray-400 font-mono bg-[#12232f] px-1.5 py-0.5 rounded">
+                {{ w_pct }}%
+              </span>
+            </div>
+
+            <div class="text-lg font-black text-white font-mono tracking-tight mt-1">
+              {{ w.balance | currency }}
+            </div>
+
+            <!-- Mini Progress Bar of Wallet Share -->
+            <div class="w-full bg-[#12232f] rounded-full h-1 mt-2.5 overflow-hidden">
+              <div class="h-1 rounded-full transition-all duration-500" style="width: {{ [w_pct, 100] | min }}%; background-color: {{ w.color | default('#2962ff') }}"></div>
+            </div>
+          </div>
+
+          <!-- Action Buttons on Card -->
+          <div class="mt-3 pt-2.5 border-t border-[#20323e]/50 flex items-center justify-between gap-1.5">
+            <button onclick="openDepositModal({{ w.id }})" title="Nạp tiền vào ví này" class="flex-1 py-1 px-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-[#0ecb81] text-[11px] font-semibold transition text-center flex items-center justify-center gap-1">
+              <i class="fa-solid fa-plus text-[10px]"></i> Nạp
+            </button>
+            <button onclick="openTransferWalletModal({{ w.id }})" title="Chuyển tiền từ ví này" class="flex-1 py-1 px-2 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-[11px] font-semibold transition text-center flex items-center justify-center gap-1">
+              <i class="fa-solid fa-arrow-right-arrow-left text-[10px]"></i> Chuyển
+            </button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- KHỐI GỢI Ý TÀI CHÍNH (SMART INSIGHT) & MỤC TIÊU THÁNG -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    
+    <!-- Smart Insights (Col Span 2) -->
+    <div class="lg:col-span-2 card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[#20323e]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-sm">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Gợi ý tài chính thông minh (SMART Insight)</h3>
+              <p class="text-[11px] text-gray-400">Phân tích hành vi chi tiêu theo thời gian thực</p>
+            </div>
+          </div>
+          <span class="text-[11px] text-[#2962ff] font-semibold bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">AI Assistant</span>
+        </div>
+
+        <div class="space-y-3">
+          {% for ins in smart_insights %}
+            <div class="p-3.5 rounded-xl border flex items-start gap-3 {% if ins.type == 'success' %}bg-emerald-500/10 border-emerald-500/30 text-emerald-300{% elif ins.type == 'danger' %}bg-rose-500/10 border-rose-500/30 text-rose-300{% elif ins.type == 'warning' %}bg-amber-500/10 border-amber-500/30 text-amber-300{% else %}bg-blue-500/10 border-blue-500/30 text-blue-300{% endif %}">
+              <i class="fa-solid {{ ins.icon }} mt-0.5 text-base flex-shrink-0"></i>
+              <div class="space-y-0.5">
+                <h4 class="text-xs font-bold">{{ ins.title }}</h4>
+                <p class="text-xs text-gray-300 leading-relaxed">{{ ins.desc }}</p>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Quick 50/30/20 info footer -->
+      <div class="mt-4 pt-3 border-t border-[#20323e] flex items-center justify-between text-[11px] text-gray-400">
+        <span>Quy tắc chuẩn: 50% Nhu cầu • 30% Sở thích • 20% Quỹ tương lai</span>
+        <a href="{{ url_for('budgets') }}" class="text-[#2962ff] hover:underline font-semibold flex items-center gap-1">
+          Cài đặt ngân sách <i class="fa-solid fa-arrow-right text-[10px]"></i>
+        </a>
+      </div>
+    </div>
+
+    <!-- Thẻ Mục tiêu tháng & Hạn mức chi tiêu -->
+    <div class="card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#20323e]">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-bullseye text-[#f59e0b]"></i> Mục tiêu tháng này
+          </h3>
+          <span class="text-xs text-gray-400 font-mono">{{ current_month_str }}</span>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="text-gray-400">Hạn mức chi tối đa:</span>
+              <span class="font-bold text-white font-mono">{{ total_budget_limit | currency }}</span>
+            </div>
+            <div class="flex justify-between items-center text-xs mb-2">
+              <span class="text-gray-400">Còn được phép tiêu:</span>
+              <span class="font-extrabold {% if remaining_budget > 0 %}text-[#0ecb81]{% else %}text-[#f6465d]{% endif %} font-mono">
+                {{ remaining_budget | currency }}
+              </span>
+            </div>
+            <div class="w-full bg-[#12232f] rounded-full h-2.5 overflow-hidden p-0.5 border border-[#20323e]">
+              <div class="h-1.5 rounded-full transition-all duration-500 {% if budget_used_percent >= 100 %}bg-[#f6465d]{% elif budget_used_percent >= 80 %}bg-[#f59e0b]{% else %}bg-[#0ecb81]{% endif %}" style="width: {{ budget_used_percent }}%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-gray-500 mt-1">
+              <span>Đã tiêu {{ budget_used_percent }}%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <div class="bg-[#12232f] p-3 rounded-xl border border-[#20323e] space-y-2">
+            <div class="text-[11px] font-semibold text-gray-300">Tình trạng kiểm soát:</div>
+            {% if budget_used_percent < 80 %}
+              <div class="text-xs text-emerald-400 flex items-center gap-2">
+                <i class="fa-solid fa-circle-check"></i> Rất tốt! Bạn đang tiêu dưới hạn mức.
+              </div>
+            {% elif budget_used_percent < 100 %}
+              <div class="text-xs text-amber-400 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation"></i> Sắp chạm ngưỡng! Hãy cân nhắc các chi tiêu phụ.
+              </div>
+            {% else %}
+              <div class="text-xs text-rose-400 flex items-center gap-2">
+                <i class="fa-solid fa-fire-flame-curved"></i> Cảnh báo: Bạn đã vượt quá ngân sách tháng!
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('goals') }}" class="btn btn-outline text-xs w-full py-2.5 mt-4">
+        <i class="fa-solid fa-bullseye text-[#f59e0b]"></i> Xem Quỹ & Kế hoạch tương lai
+      </a>
+    </div>
+
+  </div>
+
+  <!-- BIỂU ĐỒ DÒNG TIỀN & TOP HẠNG MỤC CHI TIÊU -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    
+    <!-- Biểu đồ cột đôi Dòng tiền (Col Span 2) -->
+    <div class="lg:col-span-2 card p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-4 border-b border-[#20323e] gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-chart-column text-[#2962ff]"></i> Dòng tiền thu chi
+          </h3>
+          <p class="text-xs text-gray-400">So sánh thu nhập và chi tiêu trực quan</p>
+        </div>
+        
+        <!-- Toggle View: 7 Ngày / Tháng -->
+        <div class="flex items-center gap-1 bg-[#12232f] p-1 rounded-xl border border-[#20323e]">
+          <button id="btnViewWeek" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#2962ff] text-white transition">7 Ngày qua</button>
+          <button id="btnViewMonth" class="text-xs font-semibold px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition">Theo Tháng</button>
+        </div>
+      </div>
+
+      <!-- Canvas Chart Container -->
+      <div class="relative h-64 w-full">
+        <canvas id="cashflowChart"></canvas>
+      </div>
+
+      <div class="flex items-center justify-center gap-6 mt-4 pt-3 border-t border-[#20323e] text-xs">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#0ecb81]"></span>
+          <span class="text-gray-300">Thu nhập (--success)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#f6465d]"></span>
+          <span class="text-gray-300">Chi tiêu (--danger)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top 5 Hạng mục chi tiêu -->
+    <div class="card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#20323e]">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-pie-chart text-emerald-400"></i> Cơ cấu chi tiêu
+          </h3>
+          <span class="text-xs text-gray-400">Top 5 hạng mục</span>
+        </div>
+
+        <div class="space-y-3.5">
+          {% if top_categories %}
+            {% for cat in top_categories %}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-md bg-[#12232f] border border-[#20323e] flex items-center justify-center text-xs text-gray-300">
+                      <i class="fa-solid {{ cat.icon }}"></i>
+                    </div>
+                    <span class="font-semibold text-gray-200">{{ cat.name }}</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="font-bold text-white font-mono">{{ cat.amount | currency }}</span>
+                    <span class="text-[11px] text-gray-400 ml-1">({{ cat.percent }}%)</span>
+                  </div>
+                </div>
+                <div class="w-full bg-[#12232f] rounded-full h-1.5 overflow-hidden">
+                  <div class="bg-gradient-to-r from-[#2962ff] to-[#0ecb81] h-1.5 rounded-full" style="width: {{ cat.percent }}%"></div>
+                </div>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="text-center py-8 text-gray-500 text-xs">
+              <i class="fa-solid fa-receipt text-2xl mb-2 block"></i>
+              Chưa có chi tiêu nào trong tháng này.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-[#20323e] mt-4">
+        <a href="{{ url_for('budgets') }}" class="btn btn-secondary text-xs w-full py-2">
+          <i class="fa-solid fa-gear"></i> Quản lý danh mục & hạn mức
+        </a>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- GIAO DỊCH GẦN ĐÂY (5 GIAO DỊCH MỚI NHẤT) -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#20323e]">
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-bold text-white">Giao dịch gần đây</h3>
+        <span class="badge badge-info text-[11px]">5 giao dịch mới</span>
+      </div>
+      <button onclick="navigateToTab('transactions')" class="text-xs text-[#2962ff] hover:underline font-semibold flex items-center gap-1.5 transition">
+        Xem tất cả <i class="fa-solid fa-arrow-right text-[10px]"></i>
+      </button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-[#20323e]">
+            <th class="pb-2.5 font-semibold">Thời gian</th>
+            <th class="pb-2.5 font-semibold">Danh mục</th>
+            <th class="pb-2.5 font-semibold">Ví tiền</th>
+            <th class="pb-2.5 font-semibold">Ghi chú</th>
+            <th class="pb-2.5 font-semibold text-right">Số tiền</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#20323e]/50">
+          {% if recent_transactions %}
+            {% for tx in recent_transactions %}
+              <tr class="hover:bg-[#12232f]/40 transition">
+                <td class="py-3 text-xs text-gray-400 font-mono">{{ tx.trans_date }}</td>
+                <td class="py-3 text-xs">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#12232f] border border-[#20323e] text-gray-200">
+                    <i class="fa-solid {{ tx.category_icon | default('fa-tag') }} text-[11px] text-[#2962ff]"></i>
+                    {{ tx.category_name | default('Khác') }}
+                  </span>
+                </td>
+                <td class="py-3 text-xs text-gray-300">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full" style="background-color: {{ tx.wallet_color | default('#2962ff') }}"></span>
+                    {{ tx.wallet_name | default('Ví chính') }}
+                  </span>
+                </td>
+                <td class="py-3 text-xs text-gray-300 max-w-[200px] truncate">{{ tx.note or '—' }}</td>
+                <td class="py-3 text-xs font-bold text-right font-mono">
+                  {% if tx.type | is_income %}
+                    <span class="text-[#0ecb81]">+{{ tx.amount | currency }}</span>
+                  {% else %}
+                    <span class="text-[#f6465d]">-{{ tx.amount | currency }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" class="py-8 text-center text-xs text-gray-500">
+                Chưa có giao dịch nào được ghi nhận.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</section>
+
+
+<!-- =========================================================================
+     PHÂN KHU 2: GIAO DỊCH (TRANSACTIONS)
+     ========================================================================= -->
+<section id="section-transactions" class="spa-section hidden space-y-6">
+
+  <!-- Header & Bộ lọc 3 cột tức thì -->
+  <div class="card p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#20323e]">
+      <div>
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-list-check text-[#2962ff]"></i> Sổ giao dịch tài chính
+        </h3>
+        <p class="text-xs text-gray-400">Quản lý, tìm kiếm và lọc tất cả các khoản chi tiêu và thu nhập</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Nút Xuất Excel/CSV -->
+        <button id="btnExportCSV" class="btn btn-secondary text-xs py-2 px-3.5">
+          <i class="fa-solid fa-file-excel text-emerald-400"></i> Xuất CSV/Excel
+        </button>
+        <button onclick="openModal('addTransactionModal')" class="btn btn-primary text-xs py-2 px-3.5">
+          <i class="fa-solid fa-plus text-xs"></i> Thêm giao dịch
+        </button>
+      </div>
+    </div>
+
+    <!-- Hàng lọc thời gian nhanh -->
+    <div class="flex items-center gap-2 flex-wrap pb-1">
+      <span class="text-xs font-semibold text-gray-400 mr-1"><i class="fa-regular fa-calendar-check mr-1"></i>Thời gian:</span>
+      <button type="button" data-date-chip="all" class="text-xs font-semibold px-3 py-1 rounded-xl bg-[#2962ff] text-white transition">Tất cả</button>
+      <button type="button" data-date-chip="today" class="text-xs font-semibold px-3 py-1 rounded-xl bg-[#12232f] text-gray-400 border border-[#20323e] hover:text-white transition">Hôm nay</button>
+      <button type="button" data-date-chip="7days" class="text-xs font-semibold px-3 py-1 rounded-xl bg-[#12232f] text-gray-400 border border-[#20323e] hover:text-white transition">7 ngày qua</button>
+      <button type="button" data-date-chip="month" class="text-xs font-semibold px-3 py-1 rounded-xl bg-[#12232f] text-gray-400 border border-[#20323e] hover:text-white transition">Tháng này</button>
+    </div>
+
+    <!-- Bộ lọc 4 cột tức thì -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- Cột 1: Tìm kiếm -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 mb-1">Tìm kiếm ghi chú / mô tả</label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-500 text-xs">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </span>
+          <input type="text" id="txSearchInput" placeholder="Ví dụ: cà phê, siêu thị, lương..." class="input pl-9 text-xs">
+        </div>
+      </div>
+
+      <!-- Cột 2: Lọc Loại -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 mb-1">Phân loại thu / chi</label>
+        <select id="txFilterType" class="input select text-xs">
+          <option value="all">Tất cả thu & chi</option>
+          <option value="income">Thu nhập (+)</option>
+          <option value="expense">Chi tiêu (-)</option>
+        </select>
+      </div>
+
+      <!-- Cột 3: Lọc Danh mục -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 mb-1">Danh mục chi tiêu</label>
+        <select id="txFilterCategory" class="input select text-xs">
+          <option value="all">Tất cả danh mục</option>
+          {% for c in categories %}
+            <option value="{{ c.category_name }}">{{ c.category_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Cột 4: Lọc Ví tiền -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 mb-1">Nguồn ví tiền</label>
+        <select id="txFilterWallet" class="input select text-xs">
+          <option value="all">Tất cả các ví</option>
+          {% for w in wallets %}
+            <option value="{{ w.wallet_name }}">{{ w.wallet_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <!-- Thanh tổng hợp tài chính tức thì của các dòng đang lọc -->
+    <div class="p-3 bg-[#091722] rounded-xl border border-[#20323e] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="text-gray-400">Hiển thị:</span>
+        <span id="txVisibleCount" class="font-bold text-white bg-[#12232f] px-2 py-0.5 rounded-lg border border-[#20323e] font-mono">{{ transactions | length }} giao dịch</span>
+      </div>
+      <div class="flex items-center gap-4 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-400">Tổng thu:</span>
+          <span id="txFilterIncomeSum" class="font-bold font-mono text-[#0ecb81]">+0 ₫</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-400">Tổng chi:</span>
+          <span id="txFilterExpenseSum" class="font-bold font-mono text-[#f6465d]">-0 ₫</span>
+        </div>
+        <div class="flex items-center gap-1.5 pl-3 border-l border-[#20323e]">
+          <span class="text-gray-400">Chênh lệch:</span>
+          <span id="txFilterNetSum" class="font-bold font-mono text-white">0 ₫</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bảng Giao dịch đầy đủ -->
+  <div class="card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-[#12232f] border-b border-[#20323e]">
+          <tr class="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">
+            <th class="py-3.5 px-4">Thời gian</th>
+            <th class="py-3.5 px-4">Phân loại</th>
+            <th class="py-3.5 px-4">Danh mục</th>
+            <th class="py-3.5 px-4">Ví tiền</th>
+            <th class="py-3.5 px-4">Ghi chú & Chi tiết</th>
+            <th class="py-3.5 px-4 text-right">Số tiền</th>
+            <th class="py-3.5 px-4 text-center">Hành động</th>
+          </tr>
+        </thead>
+        <tbody id="txTableBody" class="divide-y divide-[#20323e]">
+          {% if transactions %}
+            {% for tx in transactions %}
+              <tr data-tx-row 
+                  data-type="{{ tx.type }}" 
+                  data-category="{{ tx.category_name | default('Khác') }}"
+                  data-wallet="{{ tx.wallet_name | default('Ví chính') }}"
+                  data-date="{{ tx.trans_date }}"
+                  class="hover:bg-[#12232f]/40 transition">
+                <td class="py-3.5 px-4 text-xs text-gray-400 font-mono tx-date">{{ tx.trans_date }}</td>
+                <td class="py-3.5 px-4 text-xs tx-type">
+                  {% if tx.type | is_income %}
+                    <span class="badge badge-income text-[11px]">
+                      <i class="fa-solid fa-arrow-up"></i> Thu nhập
+                    </span>
+                  {% else %}
+                    <span class="badge badge-expense text-[11px]">
+                      <i class="fa-solid fa-arrow-down"></i> Chi tiêu
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-4 text-xs tx-category">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#091722] border border-[#20323e] text-gray-200">
+                    <i class="fa-solid {{ tx.category_icon | default('fa-tag') }} text-[11px] text-[#2962ff]"></i>
+                    {{ tx.category_name | default('Khác') }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-xs text-gray-300 tx-wallet">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full" style="background-color: {{ tx.wallet_color | default('#2962ff') }}"></span>
+                    {{ tx.wallet_name | default('Ví chính') }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-xs text-gray-300 tx-note">{{ tx.note or '—' }}</td>
+                <td class="py-3.5 px-4 text-xs font-bold text-right font-mono tx-amount">
+                  {% if tx.type | is_income %}
+                    <span class="text-[#0ecb81]">+{{ tx.amount | currency }}</span>
+                  {% else %}
+                    <span class="text-[#f6465d]">-{{ tx.amount | currency }}</span>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-4 text-center">
+                  <div class="flex items-center justify-center gap-1">
+                    <button onclick="openEditTransactionModal({{ tx.id }}, '{{ tx.trans_date }}', '{{ tx.type }}', {{ tx.category_id or 'null' }}, {{ tx.wallet_id or 'null' }}, {{ tx.amount }}, '{{ tx.note | default('', true) | replace('\'', '\\\'') }}')"
+                            class="text-gray-400 hover:text-amber-400 p-1.5 transition text-xs rounded-lg hover:bg-amber-500/10 inline-block"
+                            title="Chỉnh sửa giao dịch">
+                      <i class="fa-regular fa-pen-to-square"></i>
+                    </button>
+                    <a href="{{ url_for('actions_router', action='delete_transaction', id=tx.id) }}"
+                       onclick="return confirm('Bạn có chắc chắn muốn xóa giao dịch này? Số dư ví sẽ được tự động hoàn nguyên.');"
+                       class="text-gray-400 hover:text-rose-400 p-1.5 transition text-xs rounded-lg hover:bg-rose-500/10 inline-block"
+                       title="Xóa giao dịch">
+                      <i class="fa-regular fa-trash-can"></i>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty state message -->
+    <div id="txEmptyState" class="py-12 text-center text-gray-500 text-xs {% if transactions %}hidden{% endif %}">
+      <div class="w-12 h-12 rounded-2xl bg-[#12232f] flex items-center justify-center text-gray-400 mx-auto mb-3 text-lg">
+        <i class="fa-solid fa-receipt"></i>
+      </div>
+      <p class="font-semibold text-gray-400">Không tìm thấy giao dịch nào phù hợp</p>
+      <p class="text-[11px] text-gray-500 mt-1">Hãy thử xóa bộ lọc tìm kiếm hoặc thêm giao dịch mới</p>
+    </div>
+  </div>
+
+</section>
+
+
+<!-- =========================================================================
+     PHÂN KHU 3: THỐNG KÊ (STATISTICS & ANALYTICS)
+     ========================================================================= -->
+<section id="section-statistics" class="spa-section hidden space-y-6">
+
+  <!-- 4 Thẻ tổng hợp chỉ số tài chính -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+    <!-- Card 1: Thu nhập -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng thu tháng</span>
+        <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-[#0ecb81] flex items-center justify-center text-xs">
+          <i class="fa-solid fa-arrow-trend-up"></i>
+        </div>
+      </div>
+      <div class="text-2xl font-black text-[#0ecb81] mt-2 font-mono">+{{ month_income | currency }}</div>
+      <p class="text-[11px] text-gray-500 mt-1">Dòng tiền chảy vào các ví</p>
+    </div>
+
+    <!-- Card 2: Chi tiêu -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng chi tháng</span>
+        <div class="w-8 h-8 rounded-lg bg-rose-500/10 text-[#f6465d] flex items-center justify-center text-xs">
+          <i class="fa-solid fa-arrow-trend-down"></i>
+        </div>
+      </div>
+      <div class="text-2xl font-black text-[#f6465d] mt-2 font-mono">-{{ month_expense | currency }}</div>
+      <p class="text-[11px] text-gray-500 mt-1">Toàn bộ chi phí sinh hoạt</p>
+    </div>
+
+    <!-- Card 3: Tích lũy -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tích lũy ròng</span>
+        <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-[#2962ff] flex items-center justify-center text-xs">
+          <i class="fa-solid fa-piggy-bank"></i>
+        </div>
+      </div>
+      <div class="text-2xl font-black {% if net_savings >= 0 %}text-white{% else %}text-[#f6465d]{% endif %} mt-2 font-mono">
+        {{ net_savings | currency }}
+      </div>
+      <p class="text-[11px] text-gray-500 mt-1">Tỷ lệ giữ lại: <strong class="text-emerald-400">{{ savings_rate }}%</strong></p>
+    </div>
+
+    <!-- Card 4: Chi tiêu TB ngày & Dự báo -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Chi tiêu TB/Ngày</span>
+        <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-[#f59e0b] flex items-center justify-center text-xs">
+          <i class="fa-solid fa-chart-line"></i>
+        </div>
+      </div>
+      <div class="text-2xl font-black text-amber-400 mt-2 font-mono">{{ daily_avg_expense | currency }}</div>
+      <p class="text-[11px] text-gray-400 mt-1">
+        Dự báo tháng: <strong class="text-white">{{ projected_month_expense | currency }}</strong>
+      </p>
+    </div>
+  </div>
+
+  <!-- HÀNG 2: ĐIỂM SỨC KHỎE TÀI CHÍNH & TIẾN ĐỘ THỜI GIAN THÁNG -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    
+    <!-- Điểm sức khỏe tài chính (Col Span 2) -->
+    <div class="lg:col-span-2 card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#20323e]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base" style="background-color: {{ health_color }}20; color: {{ health_color }};">
+              <i class="fa-solid fa-shield-heart"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Chỉ số Sức khỏe Tài chính (Financial Health Score)</h3>
+              <p class="text-[11px] text-gray-400">Đánh giá kỷ luật chi tiêu dựa trên tỷ lệ tích lũy và hạn mức</p>
+            </div>
+          </div>
+          <div class="px-3 py-1 rounded-xl text-xs font-extrabold font-mono border" style="background-color: {{ health_color }}15; color: {{ health_color }}; border-color: {{ health_color }}40;">
+            Hạng {{ health_grade }} • {{ health_status }}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+          <!-- Big Score Dial -->
+          <div class="flex flex-col items-center justify-center p-4 bg-[#12232f] rounded-2xl border border-[#20323e]">
+            <div class="text-4xl font-black tracking-tight" style="color: {{ health_color }};">
+              {{ health_score }}<span class="text-lg text-gray-500 font-normal">/100</span>
+            </div>
+            <span class="text-xs font-semibold text-gray-300 mt-1">Điểm kỷ luật tổng thể</span>
+          </div>
+
+          <!-- Description and tip -->
+          <div class="sm:col-span-2 space-y-2">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i class="fa-solid fa-lightbulb text-amber-400"></i> Lời khuyên tối ưu dòng tiền:
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed bg-[#091722] p-3 rounded-xl border border-[#20323e]">
+              {{ health_tip }}
+            </p>
+            <div class="flex items-center justify-between text-[11px] text-gray-400 pt-1">
+              <span>Đã tiết kiệm được: <strong class="text-emerald-400 font-mono">{{ net_savings | currency }}</strong></span>
+              <span>Tỷ lệ tích lũy: <strong class="text-white">{{ savings_rate }}%</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Bar: Compare Month Progress vs Budget Used -->
+      <div class="mt-4 pt-3 border-t border-[#20323e] space-y-2">
+        <div class="flex justify-between items-center text-xs">
+          <span class="text-gray-400">So sánh tiến độ: Đã qua <strong>{{ cur_day }}/{{ days_in_month }} ngày ({{ month_progress_pct }}%)</strong></span>
+          <span class="text-gray-400">Ngân sách đã dùng: <strong class="{% if budget_used_percent > month_progress_pct %}text-[#f6465d]{% else %}text-[#0ecb81]{% endif %}">{{ budget_used_percent }}%</strong></span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Time bar -->
+          <div class="space-y-1">
+            <div class="w-full bg-[#12232f] rounded-full h-1.5 overflow-hidden">
+              <div class="bg-blue-400 h-1.5 rounded-full" style="width: {{ month_progress_pct }}%"></div>
+            </div>
+            <div class="text-[10px] text-gray-500 text-right">Còn {{ days_remaining }} ngày</div>
+          </div>
+          <!-- Budget bar -->
+          <div class="space-y-1">
+            <div class="w-full bg-[#12232f] rounded-full h-1.5 overflow-hidden">
+              <div class="h-1.5 rounded-full {% if budget_used_percent >= 100 %}bg-[#f6465d]{% elif budget_used_percent >= 80 %}bg-[#f59e0b]{% else %}bg-[#0ecb81]{% endif %}" style="width: {{ budget_used_percent }}%"></div>
+            </div>
+            <div class="text-[10px] text-gray-500 text-right">Hạn mức tháng</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spending by Wallet Doughnut Chart -->
+    <div class="card p-5 flex flex-col justify-between">
+      <div>
+        <div class="pb-3 mb-4 border-b border-[#20323e]">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-wallet text-[#2962ff]"></i> Chi tiêu theo Ví tiền
+          </h3>
+          <p class="text-xs text-gray-400">Nguồn tiền xuất phát của các khoản chi</p>
+        </div>
+
+        <div class="relative h-48 flex items-center justify-center">
+          <canvas id="walletDonutChart"></canvas>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-[#20323e] flex items-center justify-between text-xs text-gray-400">
+        <span>Tổng nguồn chi</span>
+        <a href="{{ url_for('wallets') }}" class="text-[#2962ff] hover:underline font-semibold">Xem chi tiết ví &rarr;</a>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HÀNG 3: BIỂU ĐỒ ĐƯỜNG XU HƯỚNG DÒNG TIỀN 6 THÁNG -->
+  <div class="card p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#20323e] gap-2">
+      <div>
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-[#2962ff]"></i> Xu hướng dòng tiền 6 tháng gần nhất
+        </h3>
+        <p class="text-xs text-gray-400">Theo dõi sự biến động thu nhập, chi tiêu và thặng dư qua các tháng</p>
+      </div>
+      <div class="flex items-center gap-4 text-xs font-medium">
+        <span class="inline-flex items-center gap-1.5 text-gray-300">
+          <span class="w-3 h-1 bg-[#0ecb81] rounded-full"></span> Thu nhập
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-gray-300">
+          <span class="w-3 h-1 bg-[#f6465d] rounded-full"></span> Chi tiêu
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-gray-300">
+          <span class="w-3 h-1 bg-[#2962ff] rounded-full"></span> Số dư ròng
+        </span>
+      </div>
+    </div>
+
+    <!-- Line Chart Canvas -->
+    <div class="relative h-72 w-full">
+      <canvas id="cashflowTrendChart"></canvas>
+    </div>
+  </div>
+
+  <!-- HÀNG 4: CƠ CẤU CHI TIÊU THEO DANH MỤC & MA TRẬN CHI TIẾT -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    
+    <!-- Biểu đồ phân bổ chi tiêu Donut -->
+    <div class="card p-5">
+      <div class="pb-3 mb-4 border-b border-[#20323e]">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-chart-pie text-[#2962ff]"></i> Cơ cấu chi tiêu theo nhóm
+        </h3>
+        <p class="text-xs text-gray-400">Tỷ trọng các nhóm chi tiêu trong tháng</p>
+      </div>
+
+      <div class="relative h-64 flex items-center justify-center">
+        <canvas id="categoryDonutChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Phân tích nguyên tắc tài chính 50/30/20 -->
+    <div class="card p-5 flex flex-col justify-between">
+      <div>
+        <div class="pb-3 mb-4 border-b border-[#20323e]">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-scale-balanced text-amber-400"></i> Đối soát Mô hình 50/30/20
+          </h3>
+          <p class="text-xs text-gray-400">So sánh thực tế tài chính với tiêu chuẩn quốc tế</p>
+        </div>
+
+        <div class="space-y-3">
+          <!-- 50% Nhu cầu thiết yếu -->
+          <div class="p-3 bg-[#12232f] rounded-xl border border-[#20323e] space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="font-bold text-white">1. Nhu cầu thiết yếu (Needs - Tối đa 50%)</span>
+              <span class="font-mono text-gray-300">Nhà ở, Ăn uống, Xăng xe</span>
+            </div>
+            <p class="text-[11px] text-gray-400">Tiền ăn, thuê nhà, điện nước, di chuyển cơ bản.</p>
+          </div>
+
+          <!-- 30% Phong cách sống -->
+          <div class="p-3 bg-[#12232f] rounded-xl border border-[#20323e] space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="font-bold text-white">2. Sở thích & Linh hoạt (Wants - Tối đa 30%)</span>
+              <span class="font-mono text-gray-300">Mua sắm, Giải trí, Cafe</span>
+            </div>
+            <p class="text-[11px] text-gray-400">Xem phim, thời trang, liên hoan cùng bạn bè.</p>
+          </div>
+
+          <!-- 20% Tích lũy -->
+          <div class="p-3 bg-[#12232f] rounded-xl border border-[#20323e] space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="font-bold text-white">3. Tích lũy & Tương lai (Savings - Tối thiểu 20%)</span>
+              <span class="font-mono text-emerald-400 font-bold">Thực tế: {{ savings_rate }}%</span>
+            </div>
+            <p class="text-[11px] text-gray-400">Góp quỹ khẩn cấp, mua tài sản, tự do tài chính.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-[#20323e] mt-4 flex items-center justify-between gap-3">
+        <a href="{{ url_for('budgets') }}" class="btn btn-secondary text-xs flex-1 py-2 text-center">
+          <i class="fa-solid fa-calculator"></i> Xem hạn mức
+        </a>
+        <a href="{{ url_for('goals') }}" class="btn btn-primary text-xs flex-1 py-2 text-center">
+          <i class="fa-solid fa-bullseye"></i> Quỹ mục tiêu
+        </a>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HÀNG 5: BẢNG MA TRẬN CHI TIẾT DANH MỤC CHI TIÊU (CATEGORY MATRIX) -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#20323e]">
+      <div>
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-table-list text-emerald-400"></i> Ma trận Chi tiêu Chi tiết theo Danh mục
+        </h3>
+        <p class="text-xs text-gray-400">Phân tích chuyên sâu số tiền, tần suất và chi phí trung bình</p>
+      </div>
+      <span class="badge badge-info text-[11px]">{{ category_matrix | length }} nhóm chi</span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-[#12232f] border-b border-[#20323e]">
+          <tr class="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">
+            <th class="py-3 px-4">Danh mục</th>
+            <th class="py-3 px-4 text-center">Số lượt chi</th>
+            <th class="py-3 px-4 text-right">Tổng chi tiêu</th>
+            <th class="py-3 px-4 text-right">Chi tiêu TB / Lần</th>
+            <th class="py-3 px-4 text-right">Tỷ trọng tháng</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#20323e]/50">
+          {% if category_matrix %}
+            {% for cm in category_matrix %}
+              <tr class="hover:bg-[#12232f]/40 transition">
+                <td class="py-3 px-4 text-xs font-semibold text-white">
+                  <span class="inline-flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-md bg-[#12232f] border border-[#20323e] flex items-center justify-center text-xs text-[#2962ff]">
+                      <i class="fa-solid {{ cm.icon }}"></i>
+                    </span>
+                    {{ cm.name }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-xs text-center text-gray-300 font-mono">{{ cm.count }} lần</td>
+                <td class="py-3 px-4 text-xs font-bold text-right font-mono text-[#f6465d]">-{{ cm.amount | currency }}</td>
+                <td class="py-3 px-4 text-xs text-right font-mono text-gray-300">{{ cm.avg | currency }}</td>
+                <td class="py-3 px-4 text-xs text-right font-mono">
+                  <span class="font-bold text-white">{{ cm.percent }}%</span>
+                  <div class="w-16 bg-[#12232f] rounded-full h-1 mt-1 inline-block overflow-hidden">
+                    <div class="bg-gradient-to-r from-[#2962ff] to-[#0ecb81] h-1 rounded-full" style="width: {{ cm.percent }}%"></div>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" class="py-8 text-center text-xs text-gray-500">
+                Chưa có dữ liệu chi tiêu trong tháng hiện tại.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</section>
+
+<!-- =========================================================================
+     CHART.JS CONFIGURATION SCRIPT
+     ========================================================================= -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const weekDays = {{ week_days | tojson }};
+  const weekIncomes = {{ week_incomes | tojson }};
+  const weekExpenses = {{ week_expenses | tojson }};
+
+  const monthNames = {{ month_names | tojson }};
+  const monthIncomes = {{ month_incomes | tojson }};
+  const monthExpenses = {{ month_expenses | tojson }};
+  const monthNets = {{ month_nets | tojson }};
+
+  const topCatNames = [{% for c in top_categories %}"{{ c.name }}",{% endfor %}];
+  const topCatAmounts = [{% for c in top_categories %}{{ c.amount }},{% endfor %}];
+
+  const walletLabels = {{ wallet_chart_labels | tojson }};
+  const walletData = {{ wallet_chart_data | tojson }};
+  const walletColors = {{ wallet_chart_colors | tojson }};
+
+  // 1. Dual Bar Chart (Weekly & Monthly Toggle)
+  const ctxCashflow = document.getElementById('cashflowChart');
+  if (ctxCashflow) {
+    window.cashflowChart = new Chart(ctxCashflow, {
+      type: 'bar',
+      data: {
+        labels: weekDays,
+        datasets: [
+          {
+            label: 'Thu nhập',
+            data: weekIncomes,
+            backgroundColor: '#0ecb81',
+            borderRadius: 6,
+            barPercentage: 0.6,
+            categoryPercentage: 0.6
+          },
+          {
+            label: 'Chi tiêu',
+            data: weekExpenses,
+            backgroundColor: '#f6465d',
+            borderRadius: 6,
+            barPercentage: 0.6,
+            categoryPercentage: 0.6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0d1b25',
+            borderColor: '#20323e',
+            borderWidth: 1,
+            titleColor: '#edf2f7',
+            bodyColor: '#edf2f7',
+            padding: 10,
+            callbacks: {
+              label: function(context) {
+                return context.dataset.label + ': ' + Number(context.raw).toLocaleString('vi-VN') + ' ₫';
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: '#82909d', font: { family: 'Inter', size: 11 } }
+          },
+          y: {
+            grid: { color: 'rgba(32, 50, 62, 0.4)' },
+            ticks: {
+              color: '#82909d',
+              font: { family: 'Inter', size: 10 },
+              callback: function(val) {
+                if (val >= 1000000) return (val / 1000000) + 'tr';
+                if (val >= 1000) return (val / 1000) + 'k';
+                return val;
+              }
+            }
+          }
+        }
+      }
+    });
+
+    // Toggle 7 Days vs Monthly View
+    const btnWeek = document.getElementById('btnViewWeek');
+    const btnMonth = document.getElementById('btnViewMonth');
+
+    if (btnWeek && btnMonth) {
+      btnWeek.addEventListener('click', function() {
+        btnWeek.className = 'text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#2962ff] text-white transition';
+        btnMonth.className = 'text-xs font-semibold px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition';
+        window.cashflowChart.data.labels = weekDays;
+        window.cashflowChart.data.datasets[0].data = weekIncomes;
+        window.cashflowChart.data.datasets[1].data = weekExpenses;
+        window.cashflowChart.update();
+      });
+
+      btnMonth.addEventListener('click', function() {
+        btnMonth.className = 'text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#2962ff] text-white transition';
+        btnWeek.className = 'text-xs font-semibold px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition';
+        window.cashflowChart.data.labels = monthNames;
+        window.cashflowChart.data.datasets[0].data = monthIncomes;
+        window.cashflowChart.data.datasets[1].data = monthExpenses;
+        window.cashflowChart.update();
+      });
+    }
+  }
+
+  // 2. 6-Month Cashflow Trend Line Chart
+  const ctxTrend = document.getElementById('cashflowTrendChart');
+  if (ctxTrend) {
+    new Chart(ctxTrend, {
+      type: 'line',
+      data: {
+        labels: monthNames,
+        datasets: [
+          {
+            label: 'Thu nhập',
+            data: monthIncomes,
+            borderColor: '#0ecb81',
+            backgroundColor: 'rgba(14, 203, 129, 0.08)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2.5,
+            pointBackgroundColor: '#0ecb81',
+            pointRadius: 4,
+            pointHoverRadius: 6
+          },
+          {
+            label: 'Chi tiêu',
+            data: monthExpenses,
+            borderColor: '#f6465d',
+            backgroundColor: 'rgba(246, 70, 93, 0.08)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2.5,
+            pointBackgroundColor: '#f6465d',
+            pointRadius: 4,
+            pointHoverRadius: 6
+          },
+          {
+            label: 'Số dư ròng',
+            data: monthNets,
+            borderColor: '#2962ff',
+            backgroundColor: 'transparent',
+            borderDash: [5, 5],
+            tension: 0.35,
+            borderWidth: 2,
+            pointBackgroundColor: '#2962ff',
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0d1b25',
+            borderColor: '#20323e',
+            borderWidth: 1,
+            titleColor: '#edf2f7',
+            bodyColor: '#edf2f7',
+            padding: 10,
+            callbacks: {
+              label: function(context) {
+                return context.dataset.label + ': ' + Number(context.raw).toLocaleString('vi-VN') + ' ₫';
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: '#82909d', font: { family: 'Inter', size: 11 } }
+          },
+          y: {
+            grid: { color: 'rgba(32, 50, 62, 0.4)' },
+            ticks: {
+              color: '#82909d',
+              font: { family: 'Inter', size: 10 },
+              callback: function(val) {
+                if (Math.abs(val) >= 1000000) return (val / 1000000).toFixed(1) + 'tr';
+                if (Math.abs(val) >= 1000) return (val / 1000).toFixed(0) + 'k';
+                return val;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // 3. Category Doughnut Chart (Statistics tab)
+  const ctxDonut = document.getElementById('categoryDonutChart');
+  if (ctxDonut) {
+    new Chart(ctxDonut, {
+      type: 'doughnut',
+      data: {
+        labels: topCatNames.length ? topCatNames : ['Chưa có dữ liệu'],
+        datasets: [{
+          data: topCatAmounts.length ? topCatAmounts : [1],
+          backgroundColor: [
+            '#2962ff',
+            '#0ecb81',
+            '#f59e0b',
+            '#ec4899',
+            '#8b5cf6',
+            '#20323e'
+          ],
+          borderColor: '#0d1b25',
+          borderWidth: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#edf2f7', font: { family: 'Inter', size: 11 }, padding: 12 }
+          },
+          tooltip: {
+            backgroundColor: '#0d1b25',
+            borderColor: '#20323e',
+            borderWidth: 1,
+            callbacks: {
+              label: function(context) {
+                return context.label + ': ' + Number(context.raw).toLocaleString('vi-VN') + ' ₫';
+              }
+            }
+          }
+        },
+        cutout: '70%'
+      }
+    });
+  }
+
+  // 4. Wallet Doughnut Chart (Statistics tab)
+  const ctxWalletDonut = document.getElementById('walletDonutChart');
+  if (ctxWalletDonut) {
+    new Chart(ctxWalletDonut, {
+      type: 'doughnut',
+      data: {
+        labels: walletLabels.length ? walletLabels : ['Chưa có chi tiêu'],
+        datasets: [{
+          data: walletData.length ? walletData : [1],
+          backgroundColor: walletColors.length ? walletColors : ['#20323e'],
+          borderColor: '#0d1b25',
+          borderWidth: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#edf2f7', font: { family: 'Inter', size: 10 }, padding: 10 }
+          },
+          tooltip: {
+            backgroundColor: '#0d1b25',
+            borderColor: '#20323e',
+            borderWidth: 1,
+            callbacks: {
+              label: function(context) {
+                return context.label + ': ' + Number(context.raw).toLocaleString('vi-VN') + ' ₫';
+              }
+            }
+          }
+        },
+        cutout: '65%'
+      }
+    });
+  }
+});
+</script>
+
+{% include 'includes/footer.html' %}
